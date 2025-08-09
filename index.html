@@ -2,52 +2,70 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Espectro de Áudio</title>
+  <title>Spectro Microfone</title>
   <style>
     body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin: 30px;
       background: #222;
       color: white;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      margin: 0;
-      flex-direction: column;
-      font-family: Arial, sans-serif;
-    }
-    canvas {
-      background: #000;
-      border: 1px solid #555;
-      display: block;
-      margin: 20px auto;
     }
     button {
       padding: 10px 20px;
-      font-size: 16px;
+      font-size: 18px;
       cursor: pointer;
-      background: #1e90ff;
-      border: none;
-      border-radius: 4px;
-      color: white;
-      margin-top: 10px;
+      margin-bottom: 20px;
+    }
+    canvas {
+      background: #000;
+      display: block;
+      margin: 0 auto;
+      border: 1px solid #444;
     }
   </style>
 </head>
 <body>
-  <h1>Espectro de Áudio</h1>
-  <canvas id="canvas" width="600" height="300"></canvas>
-  <button id="startBtn">Ativar Microfone</button>
+  <h1>Ativar Microfone e Mostrar Espectro</h1>
+  <button id="startButton">Ativar Microfone</button>
+  <canvas id="canvas" width="800" height="300"></canvas>
 
   <script>
+    const startButton = document.getElementById('startButton');
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
-    const startBtn = document.getElementById('startBtn');
-
     let audioContext;
     let analyser;
     let dataArray;
+    let bufferLength;
     let source;
+
+    startButton.addEventListener('click', async () => {
+      try {
+        // Pedir permissão e obter áudio do microfone
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+        // Criar contexto de áudio e analisar
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioContext.createAnalyser();
+
+        source = audioContext.createMediaStreamSource(stream);
+        source.connect(analyser);
+
+        analyser.fftSize = 2048;
+        bufferLength = analyser.frequencyBinCount;
+        dataArray = new Uint8Array(bufferLength);
+
+        // Esconder o botão após ativar
+        startButton.style.display = 'none';
+
+        // Iniciar a animação do espectro
+        draw();
+      } catch (err) {
+        alert('Erro ao acessar microfone: ' + err.message);
+        console.error(err);
+      }
+    });
 
     function draw() {
       requestAnimationFrame(draw);
@@ -57,14 +75,15 @@
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      const barWidth = (canvas.width / dataArray.length) * 2.5;
+      const barWidth = (canvas.width / bufferLength) * 2.5;
       let barHeight;
       let x = 0;
 
-      for (let i = 0; i < dataArray.length; i++) {
+      for(let i = 0; i < bufferLength; i++) {
         barHeight = dataArray[i];
-        const r = barHeight + 25 * (i / dataArray.length);
-        const g = 250 * (i / dataArray.length);
+
+        const r = barHeight + 25 * (i/bufferLength);
+        const g = 250 * (i/bufferLength);
         const b = 50;
 
         ctx.fillStyle = `rgb(${r},${g},${b})`;
@@ -73,27 +92,6 @@
         x += barWidth + 1;
       }
     }
-
-    startBtn.onclick = async () => {
-      startBtn.disabled = true;
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        analyser = audioContext.createAnalyser();
-        analyser.fftSize = 256;
-
-        source = audioContext.createMediaStreamSource(stream);
-        source.connect(analyser);
-
-        const bufferLength = analyser.frequencyBinCount;
-        dataArray = new Uint8Array(bufferLength);
-
-        draw();
-      } catch (err) {
-        alert('Erro ao acessar o microfone: ' + err.message);
-        startBtn.disabled = false;
-      }
-    };
   </script>
 </body>
 </html>
